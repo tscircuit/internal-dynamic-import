@@ -9,9 +9,9 @@ declare global {
 const defaultBaseUrl = "https://jscdn.tscircuit.com"
 
 function getConfiguredBaseUrl(): string | undefined {
-  return typeof window !== "undefined"
-    ? window.TSCIRCUIT_JSCDN_BASE_URL || undefined
-    : undefined
+  if (typeof window === "undefined") return undefined
+  const configured = window.TSCIRCUIT_JSCDN_BASE_URL?.trim()
+  return configured ? configured : undefined
 }
 
 const supportedModuleSet = new Set<string>(supportedModules)
@@ -25,18 +25,29 @@ function assertSupportedModule(specifier: string) {
   }
 }
 
+function parseVersion(specifier: string, moduleName: string): string {
+  if (specifier.length === moduleName.length) return "latest"
+  const version = specifier.slice(moduleName.length + 1)
+  if (
+    !version ||
+    version === "." ||
+    version === ".." ||
+    /[/\\?#\s]/.test(version)
+  ) {
+    throw new Error(`Invalid module version in specifier: ${specifier}`)
+  }
+  return version
+}
+
 export const getImportUrl = (specifier: string): string => {
   assertSupportedModule(specifier)
   const moduleName = getModuleName(specifier)
-  const version =
-    specifier.length === moduleName.length
-      ? "latest"
-      : specifier.slice(moduleName.length + 1)
+  const version = parseVersion(specifier, moduleName)
   const entrypoint = browserEntrypoints.get(moduleName) ?? "+esm"
   const configuredBaseUrl = getConfiguredBaseUrl()
   const baseUrl = (configuredBaseUrl ?? defaultBaseUrl).replace(/\/+$/, "")
   const url = `${baseUrl}/${moduleName}/${version}/${entrypoint}`
-  return configuredBaseUrl ? new URL(url, window.location.href).href : url
+  return configuredBaseUrl ? new URL(url, window.location?.href).href : url
 }
 
 export const getImportUrls = (specifier: string): string[] => {
